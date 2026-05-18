@@ -1,4 +1,4 @@
-name: Build EduTrack AAB & APK
+name: Build EduTrack APK
 
 on:
   push:
@@ -36,11 +36,14 @@ jobs:
           cd edutrack
 
           FILE=$(find android -name "build.gradle*" | grep app | head -n 1)
+
           sed -i 's/compileSdk *= *[0-9]*/compileSdk = 36/g' $FILE
 
-          grep -q "ndkVersion" $FILE || sed -i '/android {/a \    ndkVersion = "28.2.13676358"' $FILE
+          grep -q "ndkVersion" $FILE || \
+          sed -i '/android {/a \    ndkVersion = "28.2.13676358"' $FILE
 
           ROOT_FILE=$(find android -maxdepth 1 -name "build.gradle" | head -n 1)
+
           sed -i 's/com.android.tools.build:gradle:[0-9.]*/com.android.tools.build:gradle:8.4.2/g' $ROOT_FILE
 
       - name: 🔎 Verify Versions
@@ -57,57 +60,14 @@ jobs:
         working-directory: edutrack
         run: dart run flutter_launcher_icons
 
-      # 🔐 Decode Keystore (FIXED)
-      - name: 🔐 Decode Keystore
-        run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > edutrack/android/upload-keystore.jks
-
-      # 📄 Generate PEM
-      - name: 📄 Generate PEM
-        run: |
-          keytool -export -rfc \
-          -keystore edutrack/android/upload-keystore.jks \
-          -alias ${{ secrets.KEY_ALIAS }} \
-          -file edutrack/android/upload_certificate.pem \
-          -storepass ${{ secrets.KEY_STORE_PASSWORD }}
-
-      # ⚙️ Create key.properties (FIXED storeFile)
-      - name: ⚙️ Create key.properties
-        run: |
-          echo "storePassword=${{ secrets.KEY_STORE_PASSWORD }}" > edutrack/android/key.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> edutrack/android/key.properties
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> edutrack/android/key.properties
-          echo "storeFile=upload-keystore.jks" >> edutrack/android/key.properties
-
-      # 🏗 Build AAB
-      - name: 🏗 Build AAB
+      - name: 🏗 Build Debug APK
         run: |
           cd edutrack
-          flutter build appbundle --release --no-tree-shake-icons
+          flutter build apk --debug
 
-      # 🏗 Build APK
-      - name: 🏗 Build APK
-        run: |
-          cd edutrack
-          flutter build apk --release --no-tree-shake-icons
-
-      # 📤 Upload AAB
-      - name: 📤 Upload AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-aab
-          path: edutrack/build/app/outputs/bundle/release/app-release.aab
-
-      # 📤 Upload APK
       - name: 📤 Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: app-apk
-          path: edutrack/build/app/outputs/flutter-apk/app-release.apk
-
-      # 📤 Upload PEM
-      - name: 📤 Upload PEM
-        uses: actions/upload-artifact@v4
-        with:
-          name: pem-file
-          path: edutrack/android/upload_certificate.pem
+          name: app-debug-apk
+          path: edutrack/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 1
